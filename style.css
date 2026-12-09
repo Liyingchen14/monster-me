@@ -202,3 +202,11 @@ body.indoors .center, body.indoors .link { width: fit-content; max-width: 100%; 
 
 /* 小窩場景底部淡出，接到後面的房間背景 */
 .scene .stage { -webkit-mask-image: linear-gradient(#000 90%, transparent); mask-image: linear-gradient(#000 90%, transparent); }
+
+/* 搭車背景：寬版景色往後跑 */
+.ride-bg svg { display: block; width: 100%; height: 100%; }
+.scroll-wide { animation: scroll-wide 14s linear infinite; }
+.scroll-wide.slow { animation-duration: 40s; }
+.scroll-wide.fast { animation-duration: 3s; }
+@keyframes scroll-wide { to { transform: translateX(-1000px); } }
+@media (prefers-reduced-motion: reduce) { .scroll-wide { animation: none; } }

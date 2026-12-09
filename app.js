@@ -34,9 +34,14 @@
   const bar = (value) => el('div', { className: 'bar' }, el('i', { style: `width:${value}%` }));
   const say = (me, text) => { state.chat = [...state.chat, { me, text }].slice(-60); };
 
+  // 測驗與問答頁：背景是怪獸搭車的動畫，換題時不重播
+  let rideOn = false;
   function show(...nodes) {
     document.body.classList.remove('landing', 'indoors');
-    document.querySelector('.backdrop')?.remove();
+    const keep = rideOn && document.querySelector('.ride-bg');
+    if (!keep) document.querySelector('.backdrop')?.remove();
+    if (rideOn && !keep) document.body.append(Scene.rideBackdrop());
+    rideOn = false;
     app.replaceChildren(...nodes.filter(Boolean));
     window.scrollTo(0, 0);
   }
@@ -59,6 +64,7 @@
 
   function quiz(answers, i) {
     if (i === G.QUESTIONS.length) return about(answers);
+    rideOn = true;
     show(
       el('p', { textContent: `第 ${i + 1} 題，共 ${G.QUESTIONS.length} 題` }),
       bar((i / G.QUESTIONS.length) * 100),
@@ -86,6 +92,7 @@
       }
       return card(title, row);
     };
+    rideOn = true;
     show(
       el('h1', { textContent: '再多認識你一點' }),
       card('怪獸要怎麼叫你？', name),

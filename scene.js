@@ -225,5 +225,26 @@
       <g class="bumpy">${coach(m, stage)}</g>`, `往${place}的路上`, 'view riding');
   }
 
-  window.Scene = { park, portrait, spot, ride };
+  // 全螢幕的搭車背景：景色往後跑，一車怪獸在路上前進
+  function rideBackdrop() {
+    serial = 700;
+    const strip = (draw, className) => `<g class="${className}">${draw(0)}${draw(1000)}</g>`;
+    const hills = (o) => `<path d="M${o} 330L${o + 140} 180 ${o + 280} 300 ${o + 440} 130 ${o + 600} 290 ${o + 760} 170 ${o + 1000} 330V440H${o}Z" fill="#a9c8cf"/><path d="M${o} 380Q${o + 250} 270 ${o + 500} 360T${o + 1000} 360V440H${o}Z" fill="#b9d6a0"/>`;
+    const trees = (o) => [60, 210, 380, 520, 690, 860, 950].map((x, i) => rect(o + x - 6, 392, 12, 52, '#8a5a2b') + dot(o + x, 376 - (i % 2) * 10, 34 + (i % 3) * 5, ['#5f9e55', '#ffb7cf', '#7fb069'][i % 3])).join('');
+    const marks = (o) => [20, 220, 420, 620, 820].map((x) => rect(o + x, 528, 110, 10, '#fff3d6', 5)).join('');
+    const cloud = (x, y, k) => cloudAt(x, y, k);
+    const coachAll = `${rect(60, 150, 260, 92, '#f08a3c', 24)}${rect(60, 208, 260, 14, '#fff3d6')}${[76, 134, 192].map((x) => rect(x, 164, 50, 40, '#cdeeff', 9)).join('')}${rect(268, 164, 40, 62, '#cdeeff', 9)}${at(101, 188, 38, 'hop')}${at(159, 188, 38, 'hop', -0.4)}${at(217, 188, 38, 'hop', -0.8)}${wheel(115, 244)}${wheel(268, 244)}`;
+    // 寬螢幕把車開到右邊，不被問答卡片擋住；手機放在畫面下方
+    const wide = matchMedia('(min-width: 700px)').matches;
+    const box = document.createElement('div');
+    box.className = 'backdrop ride-bg';
+    box.setAttribute('aria-hidden', 'true');
+    box.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 600" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="ride-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe2f2"/><stop offset="1" stop-color="#eaf5ec"/></linearGradient></defs>
+      <rect width="1000" height="600" fill="url(#ride-sky)"/>${dot(840, 110, 50, '#ffd45c')}${cloud(150, 100, 1.3)}${cloud(520, 160, 0.9)}${cloud(780, 230, 1)}
+      ${strip(hills, 'scroll-wide slow')}${rect(0, 440, 1000, 160, '#b9d6a0')}${strip(trees, 'scroll-wide')}${rect(0, 470, 1000, 130, '#8d8478')}${strip(marks, 'scroll-wide fast')}
+      <g transform="${wide ? 'translate(704 300) scale(0.9)' : 'translate(310 276) scale(1)'}"><g class="bumpy">${coachAll}</g></g></svg>`;
+    return box;
+  }
+
+  window.Scene = { park, portrait, spot, ride, rideBackdrop };
 })();
