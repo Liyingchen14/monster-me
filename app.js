@@ -32,7 +32,7 @@
   const button = (text, onclick, className = '') => el('button', { type: 'button', textContent: text, onclick, className });
   const card = (title, ...children) => el('section', { className: 'card' }, title && el('h2', { textContent: title }), ...children);
   const bar = (value) => el('div', { className: 'bar' }, el('i', { style: `width:${value}%` }));
-  const say = (me, text) => { state.chat = [...state.chat, { me, text }].slice(-60); };
+  const say = (me, text, backup = false) => { state.chat = [...state.chat, { me, text, backup }].slice(-60); };
 
   // 測驗與問答頁：背景是怪獸搭車的動畫，換題時不重播
   let rideOn = false;
@@ -154,7 +154,7 @@
     const current = { step: 'ride', place, mood: plan.mood, skip };
     plan = current;
     go('trip');
-    const [made] = await Promise.all([AI.ask({ kind: 'trip', place: place.name, mood: current.mood, context: context() }), onTheWay]);
+    const [made] = await Promise.all([AI.ask({ kind: 'trip', place: place.name, mood: current.mood, context: context() }, 15000), onTheWay]);
     if (plan !== current) return;
     plan = { ...current, step: 'arrive', fresh: true, story: made?.intro ? made : T.fallbackTrip(place, state.traits.nickname) };
     if (app.querySelector('.trip')) go('trip');
@@ -166,7 +166,7 @@
     const current = { ...plan, step: 'reply', note, reply: '' };
     plan = current;
     go('trip');
-    const made = await AI.ask({ kind: 'chat', text: note, history: [], context: context() });
+    const made = await AI.ask({ kind: 'chat', text: note, history: [], context: context() }, 15000);
     if (plan !== current) return;
     current.reply = made?.text || G.tripReply(note, state.traits.nickname, current.place.name);
     if (app.querySelector('.trip')) go('trip');
@@ -379,7 +379,7 @@
     chat() {
       const m = state.monster;
       const log = el('div', { className: 'log' },
-        ...state.chat.map((c) => el('div', { className: `msg ${c.me ? 'me' : 'it'}`, textContent: c.text })));
+        ...state.chat.map((c) => el('div', { className: `msg ${c.me ? 'me' : 'it'}`, textContent: c.text }, c.backup && el('small', { className: 'backup', textContent: '（AI 剛剛太忙，這是備用的話）' }))));
       const send = async (text) => {
         if (waiting) return;
         const history = state.chat.slice(-8);
@@ -399,7 +399,7 @@
           if (!state) return;
           state.chat = state.chat.filter((c) => c.text !== '…' || c.me);
         }
-        say(false, reply || G.cannedReply(text, state, turn));
+        say(false, reply || G.cannedReply(text, state, turn), !reply && AI.enabled() && !G.isDanger(text));
         save();
         if (app.querySelector('.log')) go('chat');
       };

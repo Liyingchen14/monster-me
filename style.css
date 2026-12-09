@@ -210,3 +210,5 @@ body.indoors .center, body.indoors .link { width: fit-content; max-width: 100%; 
 .scroll-wide.fast { animation-duration: 3s; }
 @keyframes scroll-wide { to { transform: translateX(-1000px); } }
 @media (prefers-reduced-motion: reduce) { .scroll-wide { animation: none; } }
+
+.msg .backup { display: block; margin-top: 4px; font-size: .7rem; opacity: .6; }
