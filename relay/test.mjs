@@ -27,4 +27,17 @@ answer(JSON.stringify(trip));
 assert.deepStrictEqual(await (await call({ kind: 'trip', place: '日月潭', mood: '開心' })).json(), trip);
 answer('不是 JSON');
 assert.strictEqual((await call({ kind: 'trip' })).status, 502);
+// 第一個模型忙碌時，改用第二個
+const urls = [];
+globalThis.fetch = async (url) => {
+  urls.push(url);
+  return url.includes('busy-model')
+    ? new Response('{}', { status: 503 })
+    : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '備用成功' }] } }] }));
+};
+env.GEMINI_MODEL = 'busy-model, good-model';
+assert.deepStrictEqual(await (await call({ kind: 'chat', text: '嗨' })).json(), { text: '備用成功' });
+assert.strictEqual(urls.length, 2);
+globalThis.fetch = async () => new Response('{}', { status: 403 });
+assert.strictEqual((await call({ kind: 'chat', text: '嗨' })).status, 502);
 console.log('中繼站測試通過');

@@ -7,13 +7,13 @@
   async function ask(payload, budget = 25000) {
     if (!relay()) return null;
     const end = Date.now() + budget;
-    for (let attempt = 0; attempt < 3 && end - Date.now() > 2500; attempt++) {
+    for (let attempt = 0; attempt < 4 && end - Date.now() > 2500; attempt++) {
       try {
         const response = await fetch(relay(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
-          signal: AbortSignal.timeout(Math.min(12000, end - Date.now())),
+          signal: AbortSignal.timeout(Math.min(7000, end - Date.now())),
         });
         if (response.ok) return await response.json();
         if (!RETRY.has(response.status)) return null;

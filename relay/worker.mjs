@@ -73,13 +73,27 @@ export default {
     }
     if (!payload) return reply(400, { error: 'kind' });
 
-    const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${env.GEMINI_MODEL}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
-      body: JSON.stringify(payload),
-    });
-    if (!upstream.ok) return reply(502, { error: 'upstream', status: upstream.status });
-    const result = readReply(body.kind, await upstream.json());
+    // GEMINI_MODEL 可以填多個，用逗號分隔：第一個忙碌或太慢時，改用下一個
+    const models = String(env.GEMINI_MODEL).split(',').map((m) => m.trim()).filter(Boolean);
+    let data = null;
+    let status = 0;
+    for (const model of models) {
+      try {
+        const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(models.length > 1 ? 6000 : 20000),
+        });
+        status = upstream.status;
+        if (upstream.ok) { data = await upstream.json(); break; }
+        if (![429, 500, 502, 503, 504].includes(status)) break;
+      } catch {
+        status = 504;
+      }
+    }
+    if (!data) return reply(502, { error: 'upstream', status });
+    const result = readReply(body.kind, data);
     return result ? reply(200, result) : reply(502, { error: 'empty' });
   },
 };
