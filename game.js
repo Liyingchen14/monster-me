@@ -71,11 +71,37 @@
   function createMonster(answers, traits) {
     const { percent, type } = score(answers);
     const seed = hash(JSON.stringify([answers, traits]));
+    // 每個欄位用自己的種子抽，同樣的性格也會有不同的組合
+    const choose = (list, salt) => list[hash(`${seed}:${salt}`) % list.length];
     const pick = (list, shift) => list[(seed >>> shift) % list.length];
     const name = pick(['波', '咕', '米', '嘟', '毛', '啾', '胖', '露'], 0) + pick(['波', '嚕', '米', '丸', '球', '比', '吉', '塔'], 5);
     const dreamy = percent.O >= 50;
-    const home = dreamy ? pick(['雲朵上的小島', '會發光的蘑菇森林', '月亮背面的湖邊'], 9) : pick(['老榕樹下', '菜市場後面的小花園', '海邊的漁港'], 9);
-    const nature = percent.E >= 50 ? '天生愛熱鬧，一看到人就蹦蹦跳跳' : '個性文靜，喜歡窩在角落看著大家';
+    const home = dreamy
+      ? choose(['雲朵上的小島', '會發光的蘑菇森林', '月亮背面的湖邊', '彩虹盡頭的小山坡', '星星掉落的草原', '會唱歌的泡泡谷'], 'home')
+      : choose(['老榕樹下', '菜市場後面的小花園', '海邊的漁港', '山腳下的小村莊', '古早味的巷子口', '開滿油菜花的田埂'], 'home');
+    const nature = percent.E >= 50
+      ? choose(['天生愛熱鬧，一看到人就蹦蹦跳跳', '笑聲特別大，走到哪裡都有人回頭', '最愛交朋友，連路過的小狗都要打招呼'], 'nature')
+      : choose(['個性文靜，喜歡窩在角落看著大家', '說話輕輕的，卻總是記得每個人的小事', '喜歡慢慢來，一個人也能玩得很開心'], 'nature');
+    const journey = choose([
+      `有一天牠聽見風裡傳來消息，說${traits.nickname}也喜歡${traits.hobby}，就背著小包袱出發了。`,
+      `牠聽路過的小鳥說，有一位${traits.nickname}很會${traits.hobby}，好奇得睡不著，天一亮就上路了。`,
+      `牠在夢裡看見${traits.nickname}正在${traits.hobby}，笑得好溫柔，醒來就決定去找這個人。`,
+      `牠撿到一張寫著「${traits.nickname}喜歡${traits.hobby}」的小紙條，順著味道一路找過來。`,
+    ], 'journey');
+    const arrive = {
+      有人陪著說話: '牠最想做的事，就是坐在你旁邊，聽你慢慢說。',
+      安靜休息一下: '牠知道有時候不用說話，靜靜陪著就很好。',
+      吃點好吃的: '牠把路上留的一小塊點心帶來了，想跟你一起分。',
+    }[traits.comfort] || '牠決定住下來陪你。';
+    const skill = percent.A >= 50
+      ? choose(['暖心擁抱：靠近牠，煩惱會變小一點', '貼心小耳朵：你說什麼牠都認真聽', '笑容傳染：牠一笑，旁邊的人也跟著笑', '溫柔拍拍：被牠拍幾下，心就慢慢安定', '分享小點心：總能變出剛好的零食給你'], 'skill')
+      : choose(['靈光一閃：幫你把打結的事情理清楚', '直覺導航：不管去哪都不會迷路', '快問快答：很快就能幫你找到重點', '冷靜分析：遇到難題先深呼吸再想辦法', '機靈鼻子：能聞出哪裡有好東西'], 'skill');
+    const weakness = percent.N >= 50
+      ? choose(['聽到打雷會躲進被子裡，需要你拍拍', '看到你不開心，自己也會跟著難過', '一個人在家會有點緊張，要開著小燈', '被誇獎會害羞到臉紅，躲在你身後', '走夜路會東張西望，需要牽著手'], 'weakness')
+      : choose(['太過悠哉，常常叫三次才起床', '看到好吃的就走不動，怎麼拉都拉不走', '有點健忘，剛說完的事轉頭就忘', '太愛午睡，常常睡到太陽下山', '很怕麻煩，連扣扣子都想偷懶'], 'weakness');
+    const habit = percent.C >= 50
+      ? choose(['睡前一定把小石頭排成一排', '每天早上先把小窩掃乾淨才出門', '喜歡把寶物按大小排好，少一個就睡不著', '出門前一定檢查三次小包包', '用小本子記下每天的天氣'], 'habit')
+      : choose(['寶物到處亂藏，然後自己忘記', '走路常常繞遠路，說是在欣賞風景', '一下想做這個、一下想做那個，從來不無聊', '喜歡在地上畫畫，畫到一半又去追蝴蝶', '常常把鞋子穿反，還覺得這樣比較特別'], 'habit');
     return {
       name,
       type,
@@ -85,10 +111,10 @@
       eyes: dreamy ? 3 : 2,
       top: pick(['antenna', 'horn', 'ear'], 13),
       title: (percent.A >= 50 ? '暖心' : '機靈') + (percent.C >= 50 ? '小管家' : '冒險家'),
-      story: `${name}來自${home}，${nature}。有一天牠聽見風裡傳來消息，說${traits.nickname}也喜歡${traits.hobby}，就背著小包袱出發了。走了很遠的路，牠終於找到你，決定住下來。`,
-      skill: percent.A >= 50 ? '暖心擁抱：靠近牠，煩惱會變小一點' : '靈光一閃：幫你把打結的事情理清楚',
-      weakness: percent.N >= 50 ? '聽到打雷會躲進被子裡，需要你拍拍' : '太過悠哉，常常叫三次才起床',
-      habit: percent.C >= 50 ? '睡前一定把小石頭排成一排' : '寶物到處亂藏，然後自己忘記',
+      story: `${name}來自${home}，${nature}。${journey}走了很遠的路，牠終於找到你。${arrive}`,
+      skill,
+      weakness,
+      habit,
       stats: { 活力: percent.E, 想像力: percent.O, 溫柔: percent.A, 條理: percent.C, 沉穩: 100 - percent.N },
     };
   }
@@ -131,7 +157,17 @@
     return lines[turn % lines.length];
   }
 
-  const api = { QUESTIONS, SCALE, TRAITS, COLORS, HOBBIES, COMFORTS, MOODS, STAGES, score, createMonster, stageOf, dailyTasks, extractMemory, cannedReply, isDanger: (text) => DANGER.test(text) };
+  // 出遊時長輩說完話，AI 不可用時怪獸的回應
+  function tripReply(note, nickname, place) {
+    const options = [
+      `${nickname}說的我都聽到了，我會把這段記在${place}的明信片上。`,
+      `原來是這樣啊，謝謝${nickname}告訴我，我好喜歡聽。`,
+      `哇，聽起來好有意思！下次我們再來${place}，你再多說一點給我聽。`,
+    ];
+    return options[hash(note) % options.length];
+  }
+
+  const api = { tripReply, QUESTIONS, SCALE, TRAITS, COLORS, HOBBIES, COMFORTS, MOODS, STAGES, score, createMonster, stageOf, dailyTasks, extractMemory, cannedReply, isDanger: (text) => DANGER.test(text) };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Game = api;
 })(this);

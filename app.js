@@ -153,12 +153,24 @@
     if (app.querySelector('.trip')) go('trip');
   }
 
-  function finishTrip(note) {
+  // 長輩寫完想說的話，怪獸先回應一句，再收下明信片
+  async function finishTrip(note) {
+    if (!note || G.isDanger(note)) return completeTrip(note, '');
+    const current = { ...plan, step: 'reply', note, reply: '' };
+    plan = current;
+    go('trip');
+    const made = await AI.ask({ kind: 'chat', text: note, history: [], context: context() });
+    if (plan !== current) return;
+    current.reply = made?.text || G.tripReply(note, state.traits.nickname, current.place.name);
+    if (app.querySelector('.trip')) go('trip');
+  }
+
+  function completeTrip(note, reply) {
     const { place, mood, story } = plan;
-    const trip = { date: todayKey(), place: place.name, scene: place.scene, mood, note, message: story.postcard };
+    const trip = { date: todayKey(), place: place.name, scene: place.scene, mood, note, reply, message: story.postcard };
     state.trips = [...state.trips, trip].slice(-60);
     if (note) remember(note);
-    say(false, G.isDanger(note) ? G.cannedReply(note, state, 0) : `我把${place.name}的明信片收好了！`);
+    say(false, G.isDanger(note) ? G.cannedReply(note, state, 0) : reply || `我把${place.name}的明信片收好了！`);
     reward('trip', 15);
     save();
     plan = null;
@@ -198,6 +210,7 @@
       el('p', { textContent: trip.message }),
       el('p', { className: 'note', textContent: `${state.monster.name} · ${trip.date}` }),
       trip.note && el('p', { className: 'mine', textContent: `我說：${trip.note}` }),
+      trip.reply && el('p', { className: 'mine', textContent: `${state.monster.name}說：${trip.reply}` }),
       button('📥 下載明信片', () => downloadPostcard(trip), 'wide'));
   }
 
@@ -255,9 +268,18 @@
         button('聊聊天', () => { plan = { ...plan, step: 'talk' }; go('trip'); }, arriving ? 'primary wide later' : 'primary wide'),
       ];
     }
-    const input = el('input', { type: 'text', maxLength: 100, placeholder: '想說什麼都可以' });
+    if (step === 'reply') {
+      return [
+        el('h1', { textContent: place.name }),
+        view({ place: place.name, scene: place.scene }),
+        el('section', { className: 'card' }, el('p', { textContent: `我說：${plan.note}` })),
+        el('div', { className: 'bubble', role: 'status', textContent: plan.reply || `${state.monster.name}正在想…` }),
+        plan.reply && button('📮 收下明信片', () => completeTrip(plan.note, plan.reply), 'primary wide'),
+      ];
+    }
+    const input = el('input', { type: 'text', maxLength: 100, placeholder: '寫下想說的話，說幾個字都可以' });
     input.setAttribute('aria-label', '我的回憶');
-    const form = el('form', {}, input, el('button', { className: 'primary', textContent: '說好了' }));
+    const form = el('form', {}, input, el('button', { className: 'primary', textContent: '告訴牠' }));
     form.onsubmit = (event) => { event.preventDefault(); finishTrip(input.value.trim()); };
     return [
       el('h1', { textContent: place.name }),

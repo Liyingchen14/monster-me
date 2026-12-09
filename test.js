@@ -30,4 +30,11 @@ assert.strictEqual(new Set(names).size, 20);
 for (const r of [0, 0.5, 0.99]) assert.strictEqual(T.pickPlace('老街', ['九份老街', '大溪老街', '鹿港老街'], () => r).name, '旗山老街');
 assert.ok(Object.values(T.fallbackTrip(T.pickPlace('溫泉'), '阿嬤')).every(Boolean));
 assert.ok(G.isDanger('我跌倒了'));
+// 同樣的性格也要有不同的特性與故事
+const variety = (key) => new Set(Array.from({ length: 60 }, (_, i) => G.createMonster(mid.map((v, j) => (j === 0 ? v : v)), { ...traits, hobby: String(i) })[key]));
+for (const key of ['skill', 'weakness', 'habit']) assert.ok(variety(key).size >= 4, `${key} 太少變化`);
+assert.ok(variety('story').size >= 55, 'story 太少變化');
+const combos = new Set(Array.from({ length: 60 }, (_, i) => { const m = G.createMonster(mid, { ...traits, hobby: String(i) }); return [m.skill, m.weakness, m.habit].join('|'); }));
+assert.ok(combos.size >= 20, '特性組合太少');
+assert.ok(G.tripReply('我想起外婆', '阿嬤', '七星潭').length > 10);
 console.log('全部通過');
