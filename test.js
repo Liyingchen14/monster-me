@@ -38,3 +38,15 @@ const combos = new Set(Array.from({ length: 60 }, (_, i) => { const m = G.create
 assert.ok(combos.size >= 20, '特性組合太少');
 assert.ok(G.tripReply('我想起外婆', '阿嬤', '七星潭').length > 10);
 console.log('全部通過');
+
+{
+  const assert = require('assert');
+  const G2 = require('./game.js');
+  const d = new Date(2026, 11, 10, 9, 5);
+  assert.strictEqual(G2.factReply('現在幾點', d), '現在是9點05分喔。');
+  assert.strictEqual(G2.factReply('今天星期幾', d), '今天是星期四喔。');
+  assert.strictEqual(G2.factReply('今天幾號', d), '今天是12月10日，星期四喔。');
+  assert.strictEqual(G2.factReply('我很累', d), null);
+  assert.ok(G2.WEATHER.test('今天天氣怎麼樣'));
+  console.log('關鍵字回答通過');
+}

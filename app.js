@@ -46,6 +46,21 @@
     window.scrollTo(0, 0);
   }
 
+  // 天氣：經使用者同意取得位置，向 Open-Meteo（免金鑰）查目前天氣；失敗就老實說
+  const SKY = [[0, '晴朗'], [3, '多雲'], [48, '起霧'], [57, '毛毛雨'], [67, '下雨'], [77, '下雪'], [82, '陣雨'], [99, '雷雨']];
+  async function weatherNow() {
+    try {
+      const pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { timeout: 8000, maximumAge: 600000 }));
+      const { latitude, longitude } = pos.coords;
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(1)}&longitude=${longitude.toFixed(1)}&current=temperature_2m,weather_code&timezone=auto`, { signal: AbortSignal.timeout(8000) });
+      const c = (await r.json()).current;
+      const sky = SKY.find(([max]) => c.weather_code <= max)[1];
+      const t = Math.round(c.temperature_2m);
+      return `你那邊現在${sky}，大約 ${t} 度${t <= 16 ? '，有點冷，記得多穿一件喔' : t >= 30 ? '，很熱，記得多喝水喔' : '，蠻舒服的'}。${/雨|雷/.test(sky) ? '出門要帶傘喔。' : ''}`;
+    } catch {
+      return '我查不到你那邊的天氣耶。你可以允許網站取得位置，或看看窗外再告訴我。';
+    }
+  }
   const monsterSvg = (m, stage) => Scene.portrait(m, stage);
   let room = 'living'; // 小窩目前所在的房間
 
@@ -389,8 +404,17 @@
         reward('chat', 10);
         save();
         let reply = null;
+        // 問時間、日期、天氣：直接給答案，不繞圈子
+        if (!G.isDanger(text)) {
+          reply = G.factReply(text);
+          if (!reply && G.WEATHER.test(text)) {
+            say(false, '…'); go('chat');
+            reply = await weatherNow();
+            state.chat = state.chat.filter((c) => c.text !== '…' || c.me);
+          }
+        }
         // 危急訊息一律走固定回應，不交給 AI
-        if (!G.isDanger(text) && AI.enabled()) {
+        if (!reply && !G.isDanger(text) && AI.enabled()) {
           waiting = true;
           say(false, '…');
           go('chat');

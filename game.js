@@ -167,7 +167,19 @@
     return options[hash(note) % options.length];
   }
 
-  const api = { tripReply, QUESTIONS, SCALE, TRAITS, COLORS, HOBBIES, COMFORTS, MOODS, STAGES, score, createMonster, stageOf, dailyTasks, extractMemory, cannedReply, isDanger: (text) => DANGER.test(text) };
+  // 關鍵字直接回答：時間、日期、星期是裝置上就知道的事，不必問 AI
+  const WEEK = '日一二三四五六';
+  function factReply(text, now = new Date()) {
+    const t = String(text);
+    const time = `${now.getHours()}點${String(now.getMinutes()).padStart(2, '0')}分`;
+    const date = `${now.getMonth() + 1}月${now.getDate()}日，星期${WEEK[now.getDay()]}`;
+    if (/幾點|現在.*時間|什麼時間/.test(t)) return `現在是${time}喔。`;
+    if (/星期幾|禮拜幾|週幾/.test(t)) return `今天是星期${WEEK[now.getDay()]}喔。`;
+    if (/幾號|幾月|今天.*日期|日期/.test(t)) return `今天是${date}喔。`;
+    return null;
+  }
+  const WEATHER = /天氣|下雨|氣溫|幾度|冷不冷|熱不熱|會不會冷|帶傘/;
+  const api = { factReply, WEATHER, tripReply, QUESTIONS, SCALE, TRAITS, COLORS, HOBBIES, COMFORTS, MOODS, STAGES, score, createMonster, stageOf, dailyTasks, extractMemory, cannedReply, isDanger: (text) => DANGER.test(text) };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Game = api;
 })(this);
