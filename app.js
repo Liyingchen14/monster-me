@@ -52,9 +52,9 @@
     try {
       const pos = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, { timeout: 8000, maximumAge: 600000 }));
       const { latitude, longitude } = pos.coords;
-      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(1)}&longitude=${longitude.toFixed(1)}&current=temperature_2m,weather_code&timezone=auto`, { signal: AbortSignal.timeout(8000) });
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(1)}&longitude=${longitude.toFixed(1)}&current=temperature_2m,weather_code,precipitation&timezone=auto`, { signal: AbortSignal.timeout(8000) });
       const c = (await r.json()).current;
-      const sky = SKY.find(([max]) => c.weather_code <= max)[1];
+      const sky = c.precipitation > 0 && c.weather_code < 51 ? '正在下雨' : SKY.find(([max]) => c.weather_code <= max)[1];
       const t = Math.round(c.temperature_2m);
       return `你那邊現在${sky}，大約 ${t} 度${t <= 16 ? '，有點冷，記得多穿一件喔' : t >= 30 ? '，很熱，記得多喝水喔' : '，蠻舒服的'}。${/雨|雷/.test(sky) ? '出門要帶傘喔。' : ''}`;
     } catch {

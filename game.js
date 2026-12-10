@@ -178,7 +178,11 @@
     if (/幾號|幾月|今天.*日期|日期/.test(t)) return `今天是${date}喔。`;
     return null;
   }
-  const WEATHER = /天氣|下雨|氣溫|幾度|冷不冷|熱不熱|會不會冷|帶傘/;
+  // 只有「在問天氣」才直接查；反駁、抱怨（明明、可是、不是…）交給 AI 接話
+  const WEATHER_TEXT = /天氣|下雨|氣溫|幾度|冷不冷|熱不熱|會不會冷|帶傘/;
+  const ASKING = /[嗎？?]|怎麼樣|如何|幾度|會不會|要不要|冷不冷|熱不熱/;
+  const DISPUTE = /明明|可是|但是|不是|才不|騙|錯/;
+  const WEATHER = { test: (t) => WEATHER_TEXT.test(t) && ASKING.test(t) && !DISPUTE.test(t) };
   const api = { factReply, WEATHER, tripReply, QUESTIONS, SCALE, TRAITS, COLORS, HOBBIES, COMFORTS, MOODS, STAGES, score, createMonster, stageOf, dailyTasks, extractMemory, cannedReply, isDanger: (text) => DANGER.test(text) };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Game = api;
