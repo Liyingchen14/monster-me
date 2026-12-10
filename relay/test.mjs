@@ -40,4 +40,13 @@ assert.deepStrictEqual(await (await call({ kind: 'chat', text: '嗨' })).json(),
 assert.strictEqual(urls.length, 2);
 globalThis.fetch = async () => new Response('{}', { status: 403 });
 assert.strictEqual((await call({ kind: 'chat', text: '嗨' })).status, 502);
+// 搜尋功能被拒絕時，退回不搜尋
+const bodies = [];
+globalThis.fetch = async (url, init) => {
+  bodies.push(JSON.parse(init.body));
+  return bodies.length === 1 ? new Response('{}', { status: 429 }) : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: '沒搜尋也能答' }] } }] }));
+};
+env.GEMINI_MODEL = 'm';
+assert.deepStrictEqual(await (await call({ kind: 'chat', text: '嗨' })).json(), { text: '沒搜尋也能答' });
+assert.ok(bodies[0].tools && !bodies[1].tools);
 console.log('中繼站測試通過');

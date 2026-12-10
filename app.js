@@ -397,7 +397,7 @@
         ...state.chat.map((c) => el('div', { className: `msg ${c.me ? 'me' : 'it'}`, textContent: c.text }, c.backup && el('small', { className: 'backup', textContent: '（AI 剛剛太忙，這是備用的話）' }))));
       const send = async (text) => {
         if (waiting) return;
-        const history = state.chat.slice(-8);
+        const history = state.chat.filter((c) => c.text !== '…').slice(-20);
         const turn = state.turn++;
         say(true, text);
         remember(text);
