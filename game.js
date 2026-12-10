@@ -168,6 +168,7 @@
   }
 
   // 關鍵字直接回答：時間、日期、星期是裝置上就知道的事，不必問 AI
+  const NEWS = /新聞|頭條|時事|選舉|股票|股價|匯率|樂透|彩券|開獎/;
   const WEEK = '日一二三四五六';
   function factReply(text, now = new Date()) {
     const t = String(text);
@@ -176,6 +177,7 @@
     if (/幾點|現在.*時間|什麼時間/.test(t)) return `現在是${time}喔。`;
     if (/星期幾|禮拜幾|週幾/.test(t)) return `今天是星期${WEEK[now.getDay()]}喔。`;
     if (/幾號|幾月|今天.*日期|日期/.test(t)) return `今天是${date}喔。`;
+    if (NEWS.test(t)) return `新聞我查不準，怕說錯讓你擔心。想知道最新消息，可以看看電視新聞，或問問家人喔。`;
     return null;
   }
   // 只有「在問天氣」才直接查；反駁、抱怨（明明、可是、不是…）交給 AI 接話

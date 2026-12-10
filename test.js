@@ -47,6 +47,7 @@ console.log('全部通過');
   assert.strictEqual(G2.factReply('今天星期幾', d), '今天是星期四喔。');
   assert.strictEqual(G2.factReply('今天幾號', d), '今天是12月10日，星期四喔。');
   assert.strictEqual(G2.factReply('我很累', d), null);
+  assert.match(G2.factReply('今天有什麼新聞', d), /查不準/);
   assert.ok(G2.WEATHER.test('今天天氣怎麼樣'));
   assert.ok(G2.WEATHER.test('今天會下雨嗎'));
   assert.ok(!G2.WEATHER.test('明明就在下雨'));
