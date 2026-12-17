@@ -185,7 +185,85 @@
   const ASKING = /[嗎？?]|怎麼樣|如何|幾度|會不會|要不要|冷不冷|熱不熱/;
   const DISPUTE = /明明|可是|但是|不是|才不|騙|錯/;
   const WEATHER = { test: (t) => WEATHER_TEXT.test(t) && ASKING.test(t) && !DISPUTE.test(t) };
-  const api = { factReply, WEATHER, tripReply, QUESTIONS, SCALE, TRAITS, COLORS, HOBBIES, COMFORTS, MOODS, STAGES, score, createMonster, stageOf, dailyTasks, extractMemory, cannedReply, isDanger: (text) => DANGER.test(text) };
+  // ---------- 家人關懷：把每天的互動整理成摘要 ----------
+  // 只看字面的簡單訊號，不是情緒診斷
+  const LOW = /累|難過|傷心|孤單|寂寞|不舒服|痛|睡不著|想哭|煩|悶|沒人陪|頭暈/;
+  const GOOD = /開心|高興|快樂|好玩|很棒|謝謝|幸福|好吃/;
+  function moodSignal(text) {
+    if (LOW.test(text)) return 'low';
+    if (GOOD.test(text)) return 'good';
+    return null;
+  }
+  const dateKey = (d) => d.toLocaleDateString('zh-TW');
+  const LOW_MOODS = ['疲累', '難過'];
+
+  // 最近 n 天（舊到新）每天的互動次數與心情
+  function collectDays(state, now = new Date(), n = 7) {
+    const days = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      const key = dateKey(d);
+      const log = state.log?.[key] || {};
+      days.push({
+        label: `${d.getMonth() + 1}/${d.getDate()}`,
+        week: WEEK[d.getDay()],
+        chat: log.chat || 0,
+        care: log.care || 0,
+        trip: (state.trips || []).filter((t) => t.date === key).length,
+        mood: state.diary?.[key]?.mood || '',
+        low: log.low || 0,
+      });
+    }
+    return days;
+  }
+
+  // 摘要：數字、提醒、建議。days 可以來自本機或分享連結
+  function summarize(days) {
+    const total = (d) => d.chat + d.care + d.trip + (d.mood ? 1 : 0);
+    const active = days.filter((d) => total(d) > 0).length;
+    const quiet = days.length - active;
+    let streak = 0;
+    for (let i = days.length - 1; i >= 0 && total(days[i]) === 0; i--) streak++;
+    const lowDays = days.filter((d) => LOW_MOODS.includes(d.mood) || d.low > 0).length;
+    const trips = days.reduce((s, d) => s + d.trip, 0);
+    const chats = days.reduce((s, d) => s + d.chat, 0);
+    const alerts = [];
+    const advice = [];
+    if (streak >= 2) alerts.push(['warn', `已經連續 ${streak} 天沒有跟怪獸互動`]);
+    else if (quiet >= 3) alerts.push(['warn', `這 ${days.length} 天有 ${quiet} 天沒跟怪獸互動`]);
+    if (lowDays >= 2) alerts.push(['warn', `有 ${lowDays} 天心情偏低（選了疲累、難過，或聊天提到累、不舒服）`]);
+    if (trips === 0) alerts.push(['info', '這週還沒有出遊']);
+    if (active >= 5 && lowDays < 2) alerts.push(['good', '這週很常陪伴怪獸，狀態穩定']);
+    if (streak >= 2 || quiet >= 3) advice.push('打通電話問候，或找時間回家看看');
+    if (lowDays >= 2) advice.push('問問最近睡得好不好、身體有沒有不舒服');
+    if (trips === 0) advice.push('陪長輩一起玩一次出遊，用明信片開啟話題');
+    if (!advice.length) advice.push('保持下去，週末可以一起看看這週的明信片');
+    return { days, total: days.map(total), active, quiet, streak, lowDays, trips, chats, alerts, advice };
+  }
+
+  // ---------- 分享連結：資料壓縮後放在網址 # 後面，不經過伺服器 ----------
+  const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const unb64 = (text) => Uint8Array.from(atob(text.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  async function pipe(bytes, stream) {
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer());
+  }
+  async function encodeShare(data) {
+    const bytes = new TextEncoder().encode(JSON.stringify(data));
+    if (typeof CompressionStream === 'undefined') return `j${b64(bytes)}`;
+    return `z${b64(await pipe(bytes, new CompressionStream('deflate-raw')))}`;
+  }
+  async function decodeShare(code) {
+    try {
+      const raw = unb64(code.slice(1));
+      const bytes = code[0] === 'z' ? await pipe(raw, new DecompressionStream('deflate-raw')) : raw;
+      const data = JSON.parse(new TextDecoder().decode(bytes));
+      return data && data.v === 1 && data.m && data.m.name ? data : null;
+    } catch {
+      return null;
+    }
+  }
+
+  const api = { moodSignal, collectDays, summarize, encodeShare, decodeShare, factReply, WEATHER, tripReply, QUESTIONS, SCALE, TRAITS, COLORS, HOBBIES, COMFORTS, MOODS, STAGES, score, createMonster, stageOf, dailyTasks, extractMemory, cannedReply, isDanger: (text) => DANGER.test(text) };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Game = api;
 })(this);

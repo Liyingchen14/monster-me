@@ -212,3 +212,35 @@ body.indoors .center, body.indoors .link { width: fit-content; max-width: 100%; 
 @media (prefers-reduced-motion: reduce) { .scroll-wide { animation: none; } }
 
 .msg .backup { display: block; margin-top: 4px; font-size: .7rem; opacity: .6; }
+
+/* 家人關懷儀表板 */
+.tiles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 6px 0 12px; }
+.tile { background: #fff; border: 2px solid #eadfcd; border-radius: 16px; padding: 10px; text-align: center; }
+.tile b { display: block; font-size: 1.9rem; color: #43301f; line-height: 1.2; }
+.tile span { font-size: .85rem; color: #6b5a48; }
+.chart { margin: 0; }
+.chart svg { display: block; width: 100%; height: auto; }
+.chart g:hover path { fill: #4f7d39; }
+.alerts { list-style: none; padding: 0; margin: 10px 0; }
+.alerts li { padding: 10px 12px; border-radius: 12px; margin: 6px 0; background: #fff; border-left: 6px solid #cbbca6; }
+.alerts li.warn { border-left-color: #d98a2b; background: #fff4e4; }
+.alerts li.good { border-left-color: #6a9a4f; background: #eef6e8; }
+.advice { background: #fffdf6; border: 2px dashed #e6c98f; border-radius: 14px; padding: 10px 14px; }
+.advice p { margin: 6px 0 0; }
+.card table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .9rem; }
+.card th, .card td { border-bottom: 1px solid #eadfcd; padding: 6px 4px; text-align: center; }
+@media (min-width: 700px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
+
+/* 怪獸村 */
+.village { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.neighbor { background: rgba(255, 253, 246, .92); border: 2px solid #eadfcd; border-radius: 18px; padding: 10px; text-align: center; }
+.neighbor .monster { width: 100%; max-width: 140px; height: auto; }
+.neighbor h2 { margin: 4px 0; font-size: 1.15rem; }
+.neighbor .note { margin: 0 0 6px; }
+.neighbor button { margin: 3px; }
+@media (min-width: 700px) { .village { grid-template-columns: repeat(3, 1fr); } }
+
+/* 語音 */
+.mic.listening { background: #ffe3c2; border-color: #d98a2b; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .mic.listening { animation: none; } }

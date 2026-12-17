@@ -6,7 +6,7 @@
   const TABS = [['home', '🏠', '小窩'], ['chat', '💬', '聊天'], ['trip', '🚌', '出遊'], ['diary', '📔', '日記'], ['profile', '📇', '檔案']];
   const T = window.Trips;
   let state = load();
-  if (state) state.trips ||= [];
+  if (state) { state.trips ||= []; state.log ||= {}; }
   let plan = null; // 進行中的出遊
   let waiting = false; // 等 AI 回覆中
   let replay = false; // 展示用：同一天再出遊
@@ -118,7 +118,7 @@
         traits.nickname = name.value.trim() || '朋友';
         const monster = G.createMonster(answers, traits);
         state = {
-          monster, traits, memories: [], love: 0, turn: 0, diary: {}, trips: [],
+          monster, traits, memories: [], love: 0, turn: 0, diary: {}, trips: [], log: {},
           daily: { date: todayKey(), done: [] },
           chat: [{ me: false, text: `${traits.nickname}你好，我是${monster.name}！以後請多指教。` }],
         };
@@ -136,6 +136,17 @@
     daily.done.push(id);
     state.love = Math.min(100, state.love + points);
     return true;
+  }
+
+  // 家人關懷用：記下每天的互動次數（只存次數與心情訊號，不存聊天內容）
+  function track(kind, text = '') {
+    state.log ||= {};
+    const day = (state.log[todayKey()] ||= { chat: 0, care: 0, low: 0, good: 0 });
+    day[kind] = (day[kind] || 0) + 1;
+    const signal = text && G.moodSignal(text);
+    if (signal) day[signal] = (day[signal] || 0) + 1;
+    const keys = Object.keys(state.log);
+    if (keys.length > 40) for (const k of keys.slice(0, keys.length - 40)) delete state.log[k];
   }
 
   // 給 AI 的怪獸設定
@@ -202,8 +213,8 @@
   }
 
   // 有實景照片就用照片（怪獸站在前面），沒有或載入失敗就用插畫
-  function view(trip) {
-    const art = () => Scene.spot(trip.scene, state.monster, G.stageOf(state.love));
+  function view(trip, monster = state.monster, stage = G.stageOf(state.love)) {
+    const art = () => Scene.spot(trip.scene, monster, stage);
     const photo = window.PHOTOS[trip.place];
     if (!photo) return art();
     const [url, author, license, page] = photo;
@@ -211,7 +222,7 @@
     const img = el('img', { alt: `${trip.place}實景`, crossOrigin: 'anonymous', src: url });
     img.onerror = () => figure.replaceWith(art());
     figure.append(
-      el('div', { className: 'shot' }, img, monsterSvg(state.monster, G.stageOf(state.love))),
+      el('div', { className: 'shot' }, img, monsterSvg(monster, stage)),
       el('figcaption', {}, el('a', { href: page, target: '_blank', rel: 'noopener', textContent: `攝影：${author}／${license}／Wikimedia Commons` })));
     return figure;
   }
@@ -312,7 +323,171 @@
     ];
   }
 
+  // ---------- 家人關懷儀表板 ----------
+  const ICON = { warn: '⚠️', info: 'ℹ️', good: '✅' };
+  function chart(sum) {
+    const max = Math.max(4, ...sum.total);
+    const slot = 320 / sum.days.length;
+    const bars = sum.days.map((d, i) => {
+      const x = 34 + i * slot + slot / 2;
+      const h = (sum.total[i] / max) * 110;
+      const mood = G.MOODS.find((m) => m[0] === d.mood)?.[1] || '';
+      const tip = `${d.label}（${d.week}）聊天 ${d.chat} 次、照顧 ${d.care} 次、出遊 ${d.trip} 次${d.mood ? `、心情${d.mood}` : ''}`;
+      const mark = sum.total[i]
+        ? `<path d="M${x - 12} 150V${150 - h + 4}a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4V150Z" fill="#6a9a4f"/>`
+        : `<text x="${x}" y="144" text-anchor="middle" font-size="11" fill="#9a8b7a">沒互動</text>`;
+      return `<g><title>${tip}</title><rect x="${x - slot / 2}" y="20" width="${slot}" height="175" fill="transparent"/>${mark}
+        <text x="${x}" y="168" text-anchor="middle" font-size="12" fill="#43301f">${d.label}</text>
+        <text x="${x}" y="188" text-anchor="middle" font-size="12" fill="#6b5a48">${d.week}${mood}</text></g>`;
+    }).join('');
+    const box = el('figure', { className: 'chart' });
+    box.innerHTML = `<svg viewBox="0 0 360 196" role="img" aria-label="最近 ${sum.days.length} 天每天的互動次數">
+      <line x1="34" y1="${150 - 110}" x2="354" y2="${150 - 110}" stroke="#e6dccb" stroke-dasharray="3 4"/>
+      <text x="28" y="${154 - 110}" text-anchor="end" font-size="11" fill="#9a8b7a">${max}</text>
+      <line x1="34" y1="150" x2="354" y2="150" stroke="#cbbca6" stroke-width="1.5"/>
+      <text x="28" y="154" text-anchor="end" font-size="11" fill="#9a8b7a">0</text>${bars}</svg>`;
+    box.append(el('figcaption', { className: 'note center', textContent: '每天跟怪獸互動的次數（聊天、照顧、出遊、記心情）。滑過或點長條看明細。' }));
+    return box;
+  }
+
+  function dashboard(sum) {
+    const tile = (value, label) => el('div', { className: 'tile' }, el('b', { textContent: value }), el('span', { textContent: label }));
+    const table = el('table', {},
+      el('tr', {}, ...['日期', '聊天', '照顧', '出遊', '心情'].map((h) => el('th', { textContent: h }))),
+      ...sum.days.map((d) => el('tr', {}, ...[`${d.label}（${d.week}）`, d.chat, d.care, d.trip, d.mood || '—'].map((v) => el('td', { textContent: v })))));
+    return [
+      el('div', { className: 'tiles' },
+        tile(`${sum.active}/${sum.days.length}`, '有互動的天數'),
+        tile(sum.trips, '出遊次數'),
+        tile(sum.lowDays, '心情偏低天數'),
+        tile(sum.streak, '連續沒互動天數')),
+      chart(sum),
+      el('ul', { className: 'alerts' }, ...sum.alerts.map(([level, text]) => el('li', { className: level, textContent: `${ICON[level]} ${text}` }))),
+      el('div', { className: 'advice' }, el('strong', { textContent: '💡 給家人的建議' }), ...sum.advice.map((t) => el('p', { textContent: `・${t}` }))),
+      el('details', {}, el('summary', { textContent: '每日明細' }), table),
+    ];
+  }
+
+  // 展示用的一週資料（只在畫面上顯示，不會存檔）
+  function sampleDays() {
+    const plan = [[3, 2, 1, '開心', 0], [2, 1, 0, '普通', 0], [0, 0, 0, '', 0], [1, 0, 0, '疲累', 1], [2, 1, 0, '難過', 2], [0, 0, 0, '', 0], [0, 0, 0, '', 0]];
+    return G.collectDays({}).map((d, i) => ({ ...d, chat: plan[i][0], care: plan[i][1], trip: plan[i][2], mood: plan[i][3], low: plan[i][4] }));
+  }
+  let familyDemo = false;
+
+  // ---------- 分享連結與怪獸村 ----------
+  async function shareLink() {
+    const m = state.monster;
+    const data = {
+      v: 1, nick: state.traits.nickname, at: todayKey(), love: state.love,
+      m: { name: m.name, title: m.title, type: m.type, color: m.color, body: m.body, eyes: m.eyes, top: m.top, skill: m.skill },
+      days: G.collectDays(state),
+      trips: state.trips.slice(-6).map((t) => ({ place: t.place, scene: t.scene, mood: t.mood, date: t.date, message: t.message })),
+    };
+    return `${location.origin}${location.pathname}#m=${await G.encodeShare(data)}`;
+  }
+  const VILLAGE = 'monsterme-village';
+  function village() {
+    try { return JSON.parse(localStorage.getItem(VILLAGE)) || []; } catch { return []; }
+  }
+  function saveVillage(list) {
+    try { localStorage.setItem(VILLAGE, JSON.stringify(list.slice(-12))); } catch { /* 忽略 */ }
+  }
+  const villageId = (data) => `${data.nick}|${data.m.name}`;
+  function behind(key) {
+    document.body.classList.add('indoors');
+    document.body.append(el('div', { className: 'backdrop', ariaHidden: 'true' }, Rooms.backdrop(key)));
+  }
+  function leaveVisit() {
+    history.replaceState(null, '', location.pathname + location.search);
+    state ? go('home') : welcome();
+  }
+
+  // 家人點開分享連結看到的頁面（唯讀，不會動到自己的存檔）
+  function visit(data) {
+    const stage = G.stageOf(data.love || 0);
+    const joined = village().some((v) => villageId(v) === villageId(data));
+    // 分享資料來自網址，先整理成安全的格式，壞掉的欄位不讓頁面整個掛掉
+    const trips = (Array.isArray(data.trips) ? data.trips : []).map((t) => ({ ...t, scene: Number.isInteger(t.scene) && t.scene >= 0 && t.scene < 8 ? t.scene : 0 }));
+    show(
+      el('p', { className: 'tag center', textContent: 'MONSTER.ME 怪獸村' }),
+      el('h1', { textContent: `${data.nick}的怪獸 ${data.m.name}` }),
+      el('p', { className: 'center', textContent: `${data.m.title}｜${G.STAGES[stage][1]}｜${data.at} 分享` }),
+      monsterSvg(data.m, stage),
+      card(`${data.nick}最近 7 天`, ...dashboard(G.summarize(data.days || []))),
+      card(`明信片（${trips.length} 張）`, ...(trips.length
+        ? [...trips].reverse().map((t) => el('details', {}, el('summary', { textContent: `📮 ${t.date}　${t.place}` }),
+          el('div', { className: 'postcard' }, view(t, data.m, stage), el('h2', { textContent: t.place }), el('p', { textContent: t.message }))))
+        : [el('p', { textContent: '還沒有明信片。' })])),
+      button(joined ? '✅ 已在我的怪獸村（更新資料）' : '🏘️ 加入我的怪獸村', () => {
+        saveVillage([...village().filter((v) => villageId(v) !== villageId(data)), data]);
+        visit(data);
+      }, 'primary wide'),
+      button(state ? '回到我的怪獸' : '我也要召喚怪獸', leaveVisit, 'wide'),
+      el('p', { className: 'note center', textContent: '這是分享當下的快照，不會自動更新；不含聊天內容與日記文字。' }));
+    behind('living');
+  }
+
+  // ---------- 語音：瀏覽器內建，免費 ----------
+  const Listen = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const canSpeak = 'speechSynthesis' in window;
+  function speak(text) {
+    if (!canSpeak || state?.voice === false) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/（[^）]*）/g, ''));
+    u.lang = 'zh-TW';
+    u.rate = 0.9;
+    u.voice = speechSynthesis.getVoices().find((v) => /zh[-_]TW/i.test(v.lang)) || null;
+    speechSynthesis.speak(u);
+  }
+
   const pages = {
+    family() {
+      const sum = G.summarize(familyDemo ? sampleDays() : G.collectDays(state));
+      const result = el('div');
+      const shareBtn = button('🔗 產生分享連結', async () => {
+        const url = await shareLink();
+        const box = el('input', { type: 'text', readOnly: true, value: url });
+        box.setAttribute('aria-label', '分享連結');
+        box.onfocus = () => box.select();
+        result.replaceChildren(box, el('p', { className: 'note', textContent: '已複製連結，可以貼到 LINE 傳給家人。' }));
+        try {
+          if (navigator.share) await navigator.share({ title: `${state.monster.name}的近況`, url });
+          else await navigator.clipboard.writeText(url);
+        } catch {
+          result.lastChild.textContent = '請長按上面的連結複製，再傳給家人。';
+        }
+      }, 'primary wide');
+      return [
+        el('h1', { textContent: '家人關懷報告' }),
+        el('p', { className: 'note center', textContent: familyDemo
+          ? '（示範資料）這是展示用的一週，不是真實紀錄。'
+          : '依小窩照顧、聊天、出遊與心情紀錄自動整理，給家人參考，不是健康診斷。' }),
+        card(`${state.traits.nickname}最近 7 天`, ...dashboard(sum)),
+        card('分享給家人',
+          el('p', { textContent: '連結裡有怪獸、最近 6 張明信片和這 7 天的互動統計；不含聊天內容和日記文字。家人點開就能看，還能加入他的怪獸村。' }),
+          shareBtn, result),
+        button(familyDemo ? '看真實資料' : '看示範資料（報告展示用）', () => { familyDemo = !familyDemo; go('family'); }, 'wide'),
+        button('🏘️ 去怪獸村', () => go('village'), 'wide'),
+      ];
+    },
+
+    village() {
+      const list = village();
+      const tile = (m, love, title, sub, actions) => el('div', { className: 'neighbor' },
+        monsterSvg(m, G.stageOf(love || 0)), el('h2', { textContent: title }), el('p', { className: 'note', textContent: sub }), ...actions);
+      return [
+        el('h1', { textContent: '怪獸村' }),
+        el('p', { className: 'note center', textContent: '家人朋友分享的怪獸會住在這裡。請他們在「家人關懷」按「分享給家人」，把連結傳給你，點開就能加入。' }),
+        el('div', { className: 'village' },
+          tile(state.monster, state.love, state.monster.name, `${state.traits.nickname}的怪獸（你）`, [button('分享我的怪獸', () => go('family'), 'small')]),
+          ...list.map((data) => tile(data.m, data.love, data.m.name, `${data.nick}的怪獸・${data.at}`, [
+            button('看看', () => visit(data), 'small'),
+            button('移除', () => { saveVillage(village().filter((v) => villageId(v) !== villageId(data))); go('village'); }, 'small'),
+          ]))),
+      ];
+    },
+
     trip() {
       const box = el('div', { className: 'trip' }, ...tripPage().filter(Boolean));
       return [box];
@@ -350,6 +525,7 @@
         action.textContent = r.action;
         action.onclick = () => {
           const got = reward(r.id, 5);
+          track('care');
           save();
           refresh();
           bubble.textContent = got ? `${r.reply}（親密度 +5）` : r.reply;
@@ -397,10 +573,12 @@
         ...state.chat.map((c) => el('div', { className: `msg ${c.me ? 'me' : 'it'}`, textContent: c.text }, c.backup && el('small', { className: 'backup', textContent: '（AI 剛剛太忙，這是備用的話）' }))));
       const send = async (text) => {
         if (waiting) return;
+        if (canSpeak && state.voice !== false) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
         const history = state.chat.filter((c) => c.text !== '…').slice(-20);
         const turn = state.turn++;
         say(true, text);
         remember(text);
+        track('chat', text);
         reward('chat', 10);
         save();
         let reply = null;
@@ -423,8 +601,10 @@
           if (!state) return;
           state.chat = state.chat.filter((c) => c.text !== '…' || c.me);
         }
-        say(false, reply || G.cannedReply(text, state, turn), !reply && AI.enabled() && !G.isDanger(text));
+        const answer = reply || G.cannedReply(text, state, turn);
+        say(false, answer, !reply && AI.enabled() && !G.isDanger(text));
         save();
+        speak(answer);
         if (app.querySelector('.log')) go('chat');
       };
       const input = el('input', { type: 'text', maxLength: 200, placeholder: `跟${m.name}說說話` });
@@ -434,11 +614,45 @@
         event.preventDefault();
         if (input.value.trim()) send(input.value.trim());
       };
+      // 按一下開始聽，說完自動送出
+      const hint = el('p', { className: 'note center' });
+      let ear = null;
+      const mic = Listen && button('🎤 按我用說的', () => {
+        if (ear) return ear.stop();
+        if (waiting) return;
+        let heard = '';
+        ear = new Listen();
+        ear.lang = 'zh-TW';
+        ear.interimResults = true;
+        ear.onresult = (event) => { heard = [...event.results].map((r) => r[0].transcript).join(''); input.value = heard; };
+        ear.onerror = (event) => {
+          hint.textContent = event.error === 'not-allowed' || event.error === 'service-not-allowed'
+            ? '需要允許使用麥克風，才能用說的喔。' : '沒聽清楚，再說一次好嗎？';
+        };
+        ear.onend = () => {
+          ear = null;
+          mic.textContent = '🎤 按我用說的';
+          mic.classList.remove('listening');
+          if (heard.trim()) send(heard.trim());
+        };
+        mic.textContent = '👂 我在聽…說完會自動送出（再按一下停止）';
+        mic.classList.add('listening');
+        hint.textContent = '';
+        try { ear.start(); } catch { ear = null; }
+      }, 'wide mic');
+      const voice = canSpeak && button(`🔊 唸出回覆：${state.voice === false ? '關' : '開'}`, () => {
+        state.voice = state.voice === false;
+        if (!state.voice) speechSynthesis.cancel();
+        save();
+        go('chat');
+      }, 'chip');
       return [
         el('h1', { textContent: `跟${m.name}聊天` }),
         AI.enabled() && el('p', { className: 'note center', textContent: '對話會傳給 AI 服務產生回覆，請不要輸入身分證、帳號等個人資料。' }),
         log,
-        el('div', { className: 'row' }, ...['你記得我什麼？', '我今天很累', `我喜歡${state.traits.hobby}`].map((t) => button(t, () => send(t), 'chip'))),
+        el('div', { className: 'row' }, ...['你記得我什麼？', '我今天很累', `我喜歡${state.traits.hobby}`].map((t) => button(t, () => send(t), 'chip')), voice),
+        mic || el('p', { className: 'note center', textContent: '這個瀏覽器不支援語音輸入，可以用鍵盤上的麥克風聽寫。' }),
+        hint,
         form,
       ];
     },
@@ -479,6 +693,9 @@
         el('h1', { textContent: m.name }),
         el('p', { className: 'center', textContent: `${m.title}｜${m.type}` }),
         monsterSvg(m, G.stageOf(state.love)),
+        card('家人與朋友',
+          button('👨‍👩‍👧 家人關懷報告', () => go('family'), 'primary wide'),
+          button('🏘️ 怪獸村', () => go('village'), 'wide')),
         card('牠的故事', el('p', { textContent: m.story })),
         card('特性',
           el('p', { textContent: `✨ 技能｜${m.skill}` }),
@@ -512,11 +729,8 @@
     }));
     show(...pages[tab](), nav);
     // 每個分頁後面都是房間，往下捲也看得到
-    const behind = { home: room, chat: 'living', trip: 'park', diary: 'bedroom', profile: 'kitchen' }[tab];
-    if (behind) {
-      document.body.classList.add('indoors');
-      document.body.append(el('div', { className: 'backdrop', ariaHidden: 'true' }, Rooms.backdrop(behind)));
-    }
+    const key = { home: room, chat: 'living', trip: 'park', diary: 'bedroom', profile: 'kitchen', family: 'living', village: 'park' }[tab];
+    if (key) behind(key);
     const log = app.querySelector('.log');
     if (log) log.scrollTop = log.scrollHeight;
   }
@@ -602,5 +816,12 @@
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }
 
-  state ? go('home') : welcome();
+  // 網址帶著分享資料時，先開家人看的頁面
+  async function start() {
+    const shared = location.hash.match(/^#m=([\w-]+)$/);
+    const data = shared && await G.decodeShare(shared[1]);
+    if (data) return visit(data);
+    state ? go('home') : welcome();
+  }
+  start();
 })();

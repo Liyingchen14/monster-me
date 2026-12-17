@@ -54,3 +54,43 @@ console.log('全部通過');
   assert.ok(!G2.WEATHER.test('今天天氣很好'));
   console.log('關鍵字回答通過');
 }
+
+(async () => {
+  const assert = require('assert');
+  const G3 = require('./game.js');
+  assert.strictEqual(G3.moodSignal('我今天身體不舒服'), 'low');
+  assert.strictEqual(G3.moodSignal('今天好開心'), 'good');
+  assert.strictEqual(G3.moodSignal('我在看電視'), null);
+
+  const now = new Date(2026, 11, 18);
+  const key = (d) => new Date(2026, 11, d).toLocaleDateString('zh-TW');
+  // 12/18 今天沒互動、12/17 也沒有 → 連續 2 天
+  const state = {
+    log: { [key(12)]: { chat: 3, low: 1 }, [key(13)]: { care: 2 }, [key(15)]: { chat: 1, low: 2 } },
+    diary: { [key(14)]: { mood: '開心' } },
+    trips: [{ date: key(13), place: '日月潭' }],
+  };
+  const days = G3.collectDays(state, now);
+  assert.strictEqual(days.length, 7);
+  assert.deepStrictEqual(days.map((d) => d.label), ['12/12', '12/13', '12/14', '12/15', '12/16', '12/17', '12/18']);
+  assert.strictEqual(days[1].trip, 1);
+  const s = G3.summarize(days);
+  assert.strictEqual(s.active, 4);
+  assert.strictEqual(s.quiet, 3);
+  assert.strictEqual(s.streak, 3);
+  assert.strictEqual(s.lowDays, 2);
+  assert.strictEqual(s.trips, 1);
+  assert.match(s.alerts[0][1], /連續 3 天/);
+  assert.ok(s.advice.some((a) => /電話/.test(a)));
+
+  const happy = G3.summarize(Array.from({ length: 7 }, (_, i) => ({ label: `${i}`, chat: 1, care: 1, trip: i === 2 ? 1 : 0, mood: '開心', low: 0 })));
+  assert.deepStrictEqual(happy.alerts, [['good', '這週很常陪伴怪獸，狀態穩定']]);
+
+  const share = { v: 1, nick: '阿嬤', m: { name: '咕丸', color: '#ff9147' }, days, trips: [{ p: '日月潭', msg: '風好舒服' }] };
+  const code = await G3.encodeShare(share);
+  assert.ok(/^[zj][A-Za-z0-9_-]+$/.test(code));
+  assert.deepStrictEqual(await G3.decodeShare(code), share);
+  assert.strictEqual(await G3.decodeShare('zabc'), null);
+  assert.strictEqual(await G3.decodeShare('j' + Buffer.from('{"v":2}').toString('base64')), null);
+  console.log('家人關懷與分享通過');
+})().catch((e) => { console.error(e); process.exit(1); });
