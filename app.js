@@ -817,11 +817,23 @@
   }
 
   // 網址帶著分享資料時，先開家人看的頁面
+  // 連結後面若被聊天軟體多黏了字（例如句號），只取有效的部分
   async function start() {
-    const shared = location.hash.match(/^#m=([\w-]+)$/);
-    const data = shared && await G.decodeShare(shared[1]);
-    if (data) return visit(data);
-    state ? go('home') : welcome();
+    const shared = location.hash.match(/^#m=([\w-]+)/);
+    if (!shared) return state ? go('home') : welcome();
+    const data = await G.decodeShare(shared[1]);
+    if (data) {
+      try { return visit(data); } catch { /* 資料有問題就顯示下面的說明 */ }
+    }
+    const old = shared[1][0] === 'z' && typeof DecompressionStream === 'undefined';
+    show(
+      el('h1', { textContent: '打不開這個分享連結' }),
+      el('p', { className: 'center', textContent: old
+        ? '這支手機的瀏覽器版本太舊，請更新系統，或改用 Chrome、Safari 開啟連結。'
+        : '連結可能沒有複製完整，請對方重新傳一次。' }),
+      button(state ? '回到我的怪獸' : '我也要召喚怪獸', leaveVisit, 'primary wide'));
   }
+  // 網站已經開著時貼上分享連結，只有 # 後面會變，頁面不會重新載入
+  addEventListener('hashchange', () => { if (location.hash.startsWith('#m=')) start(); });
   start();
 })();

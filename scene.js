@@ -138,7 +138,7 @@
   function portrait(m, stage) {
     const [light, dark] = SKINS[OWN[m.color] ?? 0];
     const id = `own${drawn++}`;
-    const top = TOPS[{ antenna: 0, horn: 1, ear: 2 }[m.top]](dark);
+    const top = TOPS[{ antenna: 0, horn: 1, ear: 2 }[m.top] ?? 0](dark);
     const body = BODIES[m.body === 'round' ? 0 : 1];
     const cheeks = stage >= 1 ? '<circle cx="54" cy="140" r="9" fill="#ff6b9a" opacity=".65"/><circle cx="146" cy="140" r="9" fill="#ff6b9a" opacity=".65"/>' : '';
     const wings = stage >= 2 ? `<path d="M45 120Q0 60 4 155Q22 142 45 160ZM155 120Q200 60 196 155Q178 142 155 160Z" fill="${light}" opacity=".75"/>` : '';
